@@ -179,6 +179,9 @@
     .download-panel h2 { margin: 0 0 8px; font-size: 38px; letter-spacing: -.035em; }
     .download-panel p { margin: 0; color: #34543f; line-height: 1.6; }
     .download-panel .button { flex: none; border-color: #10251b; background: #10251b; color: white; }
+    .purchase-actions { display: flex; flex: none; flex-direction: column; gap: 10px; min-width: 250px; }
+    .purchase-actions .button { width: 100%; cursor: pointer; }
+    .purchase-status { max-width: 500px; margin: 18px 0 0; padding: 14px; border: 1px solid #10251b; border-radius: 10px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; background: rgba(16,37,27,.08); }
 
     footer { padding: 36px 0 48px; border-top: 1px solid rgba(145, 213, 160, .12); }
     .footer-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
@@ -331,8 +334,12 @@
         <div>
           <h2>Try GrowHub for Android.</h2>
           <p>Download the signed 2-hour free preview. After the preview ends, you must purchase GrowHub to continue.</p>
+          <div id="purchase-status" class="purchase-status" hidden></div>
         </div>
-        <a class="button" href="./downloads/GrowHub-preview-2hour.apk" download>Download 2-hour preview</a>
+        <div class="purchase-actions">
+          <a class="button" href="./downloads/GrowHub-preview-2hour.apk" download>Download 2-hour preview</a>
+          <button id="buy-growhub" class="button" type="button">$12.99 - Buy GrowHub</button>
+        </div>
       </div>
     </section>
   </main>
@@ -350,5 +357,55 @@
       </div>
     </div>
   </footer>
+  <script>
+    const licenseApi = "https://growhub-license.onrender.com";
+    const buyButton = document.getElementById("buy-growhub");
+    const purchaseStatus = document.getElementById("purchase-status");
+
+    buyButton.addEventListener("click", async () => {
+      buyButton.disabled = true;
+      buyButton.textContent = "Opening secure checkout...";
+      try {
+        const response = await fetch(`${licenseApi}/checkout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const result = await response.json();
+        if (!response.ok || !result.checkout_url) throw new Error("Checkout unavailable");
+        window.location.assign(result.checkout_url);
+      } catch {
+        purchaseStatus.hidden = false;
+        purchaseStatus.textContent = "Secure checkout is temporarily unavailable. Please try again later.";
+        buyButton.disabled = false;
+        buyButton.textContent = "$12.99 - Buy GrowHub";
+      }
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("purchase") === "success") {
+      const sessionId = params.get("session_id");
+      purchaseStatus.hidden = false;
+      purchaseStatus.textContent = "Payment received. Retrieving your license key...";
+      if (sessionId) {
+        const retrieveLicense = async () => {
+          try {
+            const response = await fetch(`${licenseApi}/license/by-session/${encodeURIComponent(sessionId)}`);
+            const result = await response.json();
+            if (response.status === 202) {
+              purchaseStatus.textContent = "Payment is confirmed but the license is still processing. Refresh this page shortly.";
+            } else if (result.license_key) {
+              purchaseStatus.textContent = `License key: ${result.license_key}`;
+            } else {
+              purchaseStatus.textContent = "Purchase complete. Check your email for license delivery.";
+            }
+          } catch {
+            purchaseStatus.textContent = "Purchase complete. Check your email for license delivery.";
+          }
+        };
+        retrieveLicense();
+      }
+    }
+  </script>
 </body>
 </html>
