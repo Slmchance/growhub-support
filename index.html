@@ -334,7 +334,8 @@
         <div>
           <h2>Try GrowHub Planner for Android.</h2>
           <p>Download the signed 2-hour free preview. After the preview ends, you must purchase GrowHub Planner to continue. A paid license is locked to one device; no account is required, and each additional device or installation requires a separate paid license.</p>
-          <div id="purchase-status" class="purchase-status" hidden></div>
+          <p>Keep license keys and checkout URLs private; do not post them in public support issues.</p>
+          <div id="purchase-status" class="purchase-status" role="status" hidden></div>
         </div>
         <div class="purchase-actions">
           <a class="button" href="./downloads/GrowHub-preview-2hour.apk" download>Download 2-hour preview</a>
@@ -359,7 +360,8 @@
     </div>
   </footer>
   <script>
-    const licenseApi = "https://growhub-license.onrender.com";
+    const localStore = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+    const licenseApi = localStore ? "http://127.0.0.1:10000" : "https://growhub-license.onrender.com";
     const buyButton = document.getElementById("buy-growhub");
     const purchaseStatus = document.getElementById("purchase-status");
 
@@ -375,7 +377,8 @@
         const result = await response.json();
         if (!response.ok || !result.checkout_url) throw new Error("Checkout unavailable");
         window.location.assign(result.checkout_url);
-      } catch {
+      } catch (error) {
+        console.error("Could not open checkout:", error);
         purchaseStatus.hidden = false;
         purchaseStatus.textContent = "Secure checkout is temporarily unavailable. Please try again later.";
         buyButton.disabled = false;
@@ -387,24 +390,27 @@
     if (params.get("purchase") === "success") {
       const sessionId = params.get("session_id");
       purchaseStatus.hidden = false;
-      purchaseStatus.textContent = "Payment received. Retrieving your license key...";
+      purchaseStatus.textContent = "Checking for your license key...";
       if (sessionId) {
         const retrieveLicense = async () => {
           try {
             const response = await fetch(`${licenseApi}/license/by-session/${encodeURIComponent(sessionId)}`);
-            const result = await response.json();
             if (response.status === 202) {
-              purchaseStatus.textContent = "Payment is confirmed but the license is still processing. Refresh this page shortly.";
-            } else if (result.license_key) {
-              purchaseStatus.textContent = `License key: ${result.license_key}`;
-            } else {
-              purchaseStatus.textContent = "Purchase complete. Check your email for license delivery.";
+              purchaseStatus.textContent = "Your license is not ready yet. Refresh this page shortly, or contact support if it does not appear.";
+              return;
             }
-          } catch {
-            purchaseStatus.textContent = "Purchase complete. Check your email for license delivery.";
+            if (!response.ok) throw new Error("License retrieval failed");
+            const result = await response.json();
+            if (typeof result.license_key !== "string" || !result.license_key) throw new Error("License key missing");
+            purchaseStatus.textContent = `License key: ${result.license_key}. Save this key for activation.`;
+          } catch (error) {
+            console.error("Could not retrieve license:", error);
+            purchaseStatus.textContent = "Could not retrieve your license. Refresh this page, or contact support if the problem continues.";
           }
         };
         retrieveLicense();
+      } else {
+        purchaseStatus.textContent = "A checkout session is required to retrieve your license. If you completed payment, contact support.";
       }
     }
   </script>
