@@ -402,7 +402,7 @@
             if (!response.ok) throw new Error("License retrieval failed");
             const result = await response.json();
             if (typeof result.license_key !== "string" || !result.license_key) throw new Error("License key missing");
-            purchaseStatus.textContent = `License key: ${result.license_key}. Save this key for activation.`;
+            purchaseStatus.textContent = `License key: ${result.license_key}. Save this key. In GrowHub Planner, open Settings, find License, paste the key, and tap Activate license.`;
           } catch (error) {
             console.error("Could not retrieve license:", error);
             purchaseStatus.textContent = "Could not retrieve your license. Refresh this page, or contact support if the problem continues.";
